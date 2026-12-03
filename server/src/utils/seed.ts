@@ -26,13 +26,11 @@ async function main() {
         passwordHash: 'demo',
       },
     });
-    console.log('Created demo user:', demoUser.id);
   }
 
   // 检查是否已有数据
   const existingCount = await prisma.pet.count();
   if (existingCount > 0) {
-    console.log(`Already have ${existingCount} pets, skipping seed.`);
     return;
   }
 
@@ -41,7 +39,6 @@ async function main() {
       data: { ...pet, userId: demoUser.id },
     });
   }
-  console.log(`Seeded ${DEMO_PETS.length} demo pets.`);
 }
 
 main()

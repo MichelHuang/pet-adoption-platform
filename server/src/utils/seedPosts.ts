@@ -40,7 +40,6 @@ async function main() {
   // 找几个已有用户
   const users = await prisma.user.findMany({ take: 5, orderBy: { id: 'asc' } });
   if (users.length === 0) {
-    console.log('没有用户，请先注册至少一个账号');
     return;
   }
 
@@ -72,10 +71,8 @@ async function main() {
     }
 
     created++;
-    console.log(`✅ ${post.id}: ${post.title}`);
   }
 
-  console.log(`\n🎉 共创建 ${created} 条帖子`);
 }
 
 main().catch(console.error).finally(() => prisma.$disconnect());

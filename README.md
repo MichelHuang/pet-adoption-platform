@@ -4,6 +4,8 @@ A full-stack, mobile-first web app that connects people rehoming pets with peopl
 
 **Stack:** React 19 · TypeScript · Vite · Tailwind CSS 4 · Redux Toolkit + Zustand · Fastify 5 · Prisma · MySQL · WebSocket · Zhipu GLM
 
+> **History:** built June – August 2026 (23 commits) in a private repository, then moved here with a fresh history so that local config files and keys would not be carried over.
+
 <p align="center">
   <img src="docs/screenshots/01-home.jpg" width="200" alt="Home – pets near you" />
   <img src="docs/screenshots/02-pet-detail.jpg" width="200" alt="Pet detail" />

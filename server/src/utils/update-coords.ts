@@ -23,7 +23,6 @@ async function main() {
       where: { name },
       data: { lat: coord.lat, lng: coord.lng, locationName: coord.locationName, adcode: coord.adcode },
     });
-    console.log(`${name}: updated ${updated.count} row(s)`);
   }
 }
 
