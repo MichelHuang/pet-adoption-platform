@@ -1,0 +1,398 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 用户表
+model User {
+  id           Int      @id @default(autoincrement())
+  phone        String?  @unique @db.VarChar(20)
+  email        String?  @unique @db.VarChar(255)
+  username     String?  @unique @db.VarChar(50)
+  passwordHash String?  @db.VarChar(255)
+  nickname     String   @db.VarChar(50)
+  avatar       String?  @db.Text
+  isVip        Boolean  @default(false)
+  gender       Int      @default(0)
+  petExp       Int      @default(0)
+  bio          String?  @db.VarChar(200)
+  citycode     String?  @db.VarChar(10)
+  adcode       String?  @db.VarChar(10)
+  locationName String?  @db.VarChar(100)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userTags         Json      @default("[]")
+
+  pets             Pet[]
+  posts            Post[]
+  comments         Comment[]
+  likes            Like[]
+  favorites        Favorite[]
+  postFavorites    PostFavorite[]
+  applications     Application[]
+  aiChatMessages   AiChatMessage[]
+  feedbacks        Feedback[]
+  feedbackMessages FeedbackMessage[]
+  humanSessions    HumanSession[]
+  sentMessages          Message[]      @relation("SentMessages")
+  receivedMessages      Message[]      @relation("ReceivedMessages")
+  hiddenConversations   ConversationHidden[]
+  notifications         Notification[] @relation("NotificationReceiver")
+  sentNotifications     Notification[] @relation("NotificationSender")
+  followers             Follow[]       @relation("Followings")
+  followings            Follow[]       @relation("Followers")
+
+  @@map("users")
+}
+
+// 宠物表
+model Pet {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  name         String   @db.VarChar(50)
+  category     String   @db.VarChar(20)
+  age          String   @db.VarChar(20)
+  gender       Int      @default(0)
+  desc         String?  @db.Text
+  images       Json
+  citycode     String?  @db.VarChar(10)
+  adcode       String   @db.VarChar(10)
+  locationName String   @db.VarChar(100)
+  lat          Decimal? @db.Decimal(10, 7)
+  lng          Decimal? @db.Decimal(10, 7)
+  breed        String?  @db.VarChar(50)
+  weight       String?  @db.VarChar(20)  // 体重，如 "3.2kg"
+  status       Int      @default(0)
+  vaccinated   Int      @default(0)   // 0=未知 1=已接种 2=未接种
+  traits       Json     @default("[]")  // 特征标签 ["亲人","已驱虫"]
+  requirements Json     @default("[]")  // 领养要求 ["仅同城","接受回访"]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id])
+  favorites    Favorite[]
+  applications Application[]
+
+  @@index([adcode])
+  @@index([category])
+  @@index([status])
+  @@map("pets")
+}
+
+// 论坛帖子
+model Post {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String   @db.VarChar(100)
+  content   String   @db.Text
+  images    Json?
+  category  String?  @db.VarChar(20)   // 宠物分类 cat/dog/...
+  adcode    String?  @db.VarChar(10)   // 发帖地区
+  viewCount    Int     @default(0)
+  tags         Json    @default("[]")
+  locationName String? @db.VarChar(100)
+  allowComment Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id])
+  comments      Comment[]
+  likes         Like[]
+  postFavorites PostFavorite[]
+
+  @@index([userId])
+  @@index([category])
+  @@map("posts")
+}
+
+// 评论
+model Comment {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  parentId  Int?
+  content   String   @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id])
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  children Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+// 收藏（宠物）
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  petId     Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  pet  Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, petId])
+  @@index([userId])
+  @@map("favorites")
+}
+
+// 收藏（帖子）
+model PostFavorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  postId    Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@map("post_favorites")
+}
+
+// 点赞
+model Like {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+  @@map("likes")
+}
+
+// 关注关系
+model Follow {
+  id          Int      @id @default(autoincrement())
+  followerId  Int
+  followingId Int
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Followers",  fields: [followerId],  references: [id], onDelete: Cascade)
+  following User @relation("Followings", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+// 系统通知
+model Notification {
+  id         Int      @id @default(autoincrement())
+  userId     Int                          // 接收通知的用户
+  fromUserId Int                          // 触发通知的用户
+  type       String   @db.VarChar(30)    // like_post | comment_post | favorite_post | follow
+  targetId   Int?                         // postId / commentId / null
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user     User @relation("NotificationReceiver", fields: [userId],     references: [id], onDelete: Cascade)
+  fromUser User @relation("NotificationSender",   fields: [fromUserId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// 对话删除（单边）
+model ConversationHidden {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  otherId   Int
+  hiddenAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, otherId])
+  @@map("conversation_hidden")
+}
+
+// 领养申请
+model Application {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  petId      Int
+  status     String    @default("pending") @db.VarChar(20)
+  // status: pending | approved | rejected | cancelled
+  formData   Json?                        // 结构化申请表单
+  message    String?   @db.Text           // 兼容旧数据
+  reason     String?   @db.Text           // 拒绝理由
+  rejectedAt DateTime?                    // 被拒绝时间（用于30天冷却）
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pet       Pet                @relation(fields: [petId], references: [id], onDelete: Cascade)
+  agreement AdoptionAgreement?
+  handover  AdoptionHandover?
+  followups AdoptionFollowup[]
+
+  @@index([userId])
+  @@index([petId])
+  @@index([userId, petId])
+  @@map("applications")
+}
+
+// 电子领养协议
+model AdoptionAgreement {
+  id               Int       @id @default(autoincrement())
+  applicationId    Int       @unique
+  templateType     String    @default("platform") @db.VarChar(20) // platform | custom
+  customFileUrl    String?   @db.Text       // 自定义模板文件URL
+  adopterSignature String?   @db.LongText   // base64签名图
+  adopterSignedAt  DateTime?
+  ownerSignature   String?   @db.LongText   // base64签名图
+  ownerSignedAt    DateTime?
+  finalPdfUrl      String?   @db.Text       // 最终生成的PDF
+  status           String    @default("pending") @db.VarChar(20)
+  // status: pending | adopter_signed | completed
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("adoption_agreements")
+}
+
+// 交接流程
+model AdoptionHandover {
+  id               Int       @id @default(autoincrement())
+  applicationId    Int       @unique
+  method           String    @db.VarChar(20)  // transport | offline
+  // 运输模式
+  trackingNumber   String?   @db.VarChar(100)
+  // 线下面交
+  appointmentTime  DateTime?
+  appointmentLat   Decimal?  @db.Decimal(10, 7)
+  appointmentLng   Decimal?  @db.Decimal(10, 7)
+  appointmentAddr  String?   @db.VarChar(200)
+  adopterCheckedIn Boolean   @default(false)
+  adopterLat       Decimal?  @db.Decimal(10, 7)
+  adopterLng       Decimal?  @db.Decimal(10, 7)
+  // 通用
+  ownerPhotos      String?   @db.LongText  // JSON数组
+  adopterPhotos    String?   @db.LongText  // JSON数组
+  status           String    @default("pending") @db.VarChar(20)
+  // status: pending | sent | adopter_confirmed | completed
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("adoption_handovers")
+}
+
+// 领养回访
+model AdoptionFollowup {
+  id            Int       @id @default(autoincrement())
+  applicationId Int
+  day           Int       // 1 | 7 | 30
+  photos        String?   @db.LongText  // JSON数组
+  note          String?   @db.Text
+  submittedAt   DateTime?
+  status        String    @default("pending") @db.VarChar(20)  // pending | submitted
+  createdAt     DateTime  @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, day])
+  @@map("adoption_followups")
+}
+
+// 智能客服对话记录
+model AiChatMessage {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  role      String   @db.VarChar(10)   // user | assistant
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("ai_chat_messages")
+}
+
+// 意见反馈（表单/邮件）
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String   @db.VarChar(30)
+  content   String   @db.Text
+  contact   String?  @db.VarChar(100)
+  status    String   @default("pending") @db.VarChar(20)  // pending | active | resolved
+  reply     String?  @db.Text   // 兼容旧数据
+  images    String?  @db.LongText   // JSON 数组，用户上传的图片
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages FeedbackMessage[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("feedbacks")
+}
+
+// 反馈对话消息
+model FeedbackMessage {
+  id         Int      @id @default(autoincrement())
+  feedbackId Int
+  fromUserId Int
+  content    String   @db.Text
+  images     String?  @db.LongText   // JSON 数组 base64
+  createdAt  DateTime @default(now())
+
+  feedback Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  fromUser User     @relation(fields: [fromUserId], references: [id])
+
+  @@index([feedbackId, createdAt])
+  @@map("feedback_messages")
+}
+
+// 转人工会话
+model HumanSession {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  status    String   @default("waiting") @db.VarChar(20)  // waiting | active | closed
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([userId])
+  @@map("human_sessions")
+}
+
+// 私信
+model Message {
+  id         Int      @id @default(autoincrement())
+  fromUserId Int
+  toUserId   Int
+  type       String   @default("text") @db.VarChar(10)  // text | image
+  content    String   @db.LongText
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  from User @relation("SentMessages", fields: [fromUserId], references: [id])
+  to   User @relation("ReceivedMessages", fields: [toUserId], references: [id])
+
+  @@index([fromUserId, toUserId])
+  @@index([toUserId, isRead])
+  @@map("messages")
+}
+
